@@ -3,6 +3,7 @@
 ### Changes
 
 - Breaking: macOS apps that use Swift Package Manager need a deployment target of macOS 11 or later, which Rive's macOS libraries already required. Flutter 3.47 and later raise it for you. With earlier versions, set the Runner target's macOS Deployment Target to 11.0.
+- Breaking: apps that use CocoaPods need a deployment target of iOS 13 or macOS 11 or later, which Rive's libraries already required. Flutter raises it for you from 3.35 on iOS and from 3.47 on macOS. With earlier versions, set `platform :ios, '13.0'` or `platform :osx, '11.0'` in the Podfile, and the Runner target's Deployment Target to match.
 
 ### Performance
 
