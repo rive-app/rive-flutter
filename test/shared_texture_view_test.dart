@@ -71,6 +71,10 @@ base class _FakeRenderTexture extends rive.RenderTexture {
   final int _actualWidth;
   final int _actualHeight;
   final _RecordingRenderer recording = _RecordingRenderer();
+  bool replayNeedsFrames = false;
+
+  @override
+  bool get needsFrames => replayNeedsFrames;
 
   @override
   rive.Renderer get renderer => recording;
@@ -150,6 +154,24 @@ final class _UnchangedPainter extends rive.RenderTexturePainter {
     advances++;
     return true;
   }
+
+  @override
+  bool get needsPaint => false;
+
+  @override
+  void paint(rive.RenderTexture texture, double devicePixelRatio, Size size) {}
+}
+
+/// Stopped advancing, with nothing to paint.
+final class _SettledPainter extends rive.RenderTexturePainter {
+  @override
+  Color get background => const Color(0x00000000);
+
+  @override
+  rive.Factory? get riveFactory => null;
+
+  @override
+  bool advance(double elapsedSeconds) => false;
 
   @override
   bool get needsPaint => false;
@@ -263,6 +285,38 @@ void _expectMatrix(List<double> actual, List<double> expected) {
 }
 
 void main() {
+  testWidgets('a settled view keeps painting while replay needs frames',
+      (tester) async {
+    final texture = _FakeRenderTexture()..replayNeedsFrames = true;
+    final shared = SharedRenderTexture(
+      texture: texture,
+      devicePixelRatio: 1.0,
+      backgroundColor: const Color(0x00000000),
+      panelKey: GlobalKey(),
+    );
+    await _pumpHarness(
+      tester,
+      shared: shared,
+      painter: _SettledPainter(),
+      panelRect: const Rect.fromLTWH(0, 0, 800, 600),
+      widgetRect: const Rect.fromLTWH(0, 0, 200, 200),
+      dpr: 1.0,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    final draws = texture.recording.saveCount;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(texture.recording.saveCount, draws + 2);
+
+    texture.replayNeedsFrames = false;
+    await tester.pump(const Duration(milliseconds: 16));
+    final settled = texture.recording.saveCount;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(texture.recording.saveCount, settled, reason: 'the ticker stops');
+    shared.dispose();
+  });
+
   group('SharedTextureViewRenderObject.needsSharedPaint', () {
     testWidgets(
       'an ancestor transform change redraws an unchanged view behind a '

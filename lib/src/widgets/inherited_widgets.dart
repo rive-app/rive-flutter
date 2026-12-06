@@ -251,6 +251,7 @@ class SharedRenderTexture {
     // earlier painter's artboard (a shared view model instance).
     final draw = _forceDraw ||
         _drawOptimization == rive.DrawOptimization.alwaysDraw ||
+        texture.needsFrames ||
         painters.any((painter) => painter.needsSharedPaint);
     if (!draw) {
       // The texture keeps showing the last pass.
@@ -274,7 +275,8 @@ class SharedRenderTexture {
       painter.paintIntoSharedTexture(texture);
     }
     texture.flush(devicePixelRatio);
-    if (anyShouldAdvance) {
+    // Replay skips held GPU passes, so paint until it needs no more frames.
+    if (anyShouldAdvance || texture.needsFrames) {
       startTicker();
     } else {
       stopTicker();
