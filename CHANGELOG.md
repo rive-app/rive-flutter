@@ -21,6 +21,7 @@
 - Web: `Factory.flutter` can be passed to `File.decode`, `File.asset` and `File.url` before `init()` has completed. It threw the same `LateInitializationError`.
 - Windows, Linux and Android: setup downloads Rive's native libraries again when their folder in the package is missing or empty, instead of reporting them as already present. Windows builds failed with `LNK1181` on `rive_native.lib`, Linux builds failed to link, and Android built the app without them. See [#566](https://github.com/rive-app/rive-flutter/issues/566).
 - iOS, macOS and Windows: when a Rive scene renders slower than the display refreshes, Rive skips frames until it catches up. It used to block the UI thread, which froze gestures and other Flutter animations along with it. See [#676](https://github.com/rive-app/rive-flutter/issues/676).
+- `Factory.flutter`: memory no longer grows while content animates.
 
 ## 0.15.0-dev.5
 
