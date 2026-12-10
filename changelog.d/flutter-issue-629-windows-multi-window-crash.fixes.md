@@ -1,0 +1,1 @@
+- Windows: `Factory.rive` works in apps whose engine has no implicit view, such as multi-window apps, on Flutter 3.47 and later. `RiveNative.init()` returned `RiveRendererUnavailable` with "Rive failed to find a Flutter View." See [#629](https://github.com/rive-app/rive-flutter/issues/629).
