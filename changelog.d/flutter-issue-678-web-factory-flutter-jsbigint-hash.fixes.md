@@ -1,0 +1,1 @@
+- Web: with `Factory.flutter`, the time to draw each shape no longer grows with the number of shapes alive, which made large scenes slow. See [#678](https://github.com/rive-app/rive-flutter/issues/678).
