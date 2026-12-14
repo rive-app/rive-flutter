@@ -1,3 +1,37 @@
+## 0.15.0-dev.6
+
+- Bumps to `rive_native: 0.2.0-dev.6`. Updates the Rive C++ runtime and renderer for the latest features, bug fixes, and performance improvements.
+
+### Changes
+
+- Breaking: macOS apps that use Swift Package Manager need a deployment target of macOS 11 or later, which Rive's macOS libraries already required. Flutter 3.47 and later raise it for you. With earlier versions, set the Runner target's macOS Deployment Target to 11.0.
+- Breaking: apps that use CocoaPods need a deployment target of iOS 13 or macOS 11 or later, which Rive's libraries already required. Flutter raises it for you from 3.35 on iOS and from 3.47 on macOS. With earlier versions, set `platform :ios, '13.0'` or `platform :osx, '11.0'` in the Podfile, and the Runner target's Deployment Target to match.
+- Breaking: on web, `RenderTexture.shouldRecordDeferredFrame` is removed. `canAcceptDeferredFrame` answers the same question.
+
+### Performance
+
+- Web: when the GPU is slower than the display, the deferred render worker draws every frame it can. It used to wait a whole number of refreshes between frames, which drew fewer than rendering without the worker.
+- Web: looking up properties, state machines and text runs by name, and reading and setting string values and text, are faster.
+
+### Fixes
+
+- iOS/macOS: apps that use Swift Package Manager load Rive files after Xcode archives them for TestFlight, the App Store or distribution. The archive strip removed the symbols Rive looks up at runtime, and loading failed with `Failed to lookup symbol` for `loadRiveFile`, `init` or `makeFlutterFactory`. Setting the app's Strip Style to Non-Global Symbols is no longer needed. See [#617](https://github.com/rive-app/rive-flutter/issues/617) and [#641](https://github.com/rive-app/rive-flutter/issues/641).
+- iOS, macOS and Windows: when a Rive scene renders slower than the display refreshes, Rive skips frames until it catches up. It used to block the UI thread, which froze gestures and other Flutter animations along with it. See [#676](https://github.com/rive-app/rive-flutter/issues/676).
+- Windows: `Factory.rive` works in apps whose engine has no implicit view, such as multi-window apps, on Flutter 3.47 and later. `RiveNative.init()` returned `RiveRendererUnavailable` with "Rive failed to find a Flutter View." See [#629](https://github.com/rive-app/rive-flutter/issues/629).
+- iOS/macOS (CocoaPods): builds that download the native libraries no longer fail with `Could not find a file named "pubspec.yaml" in ".../ios/Pods"` on Flutter 3.32 to 3.47. See [#566](https://github.com/rive-app/rive-flutter/issues/566).
+- Windows, Linux and Android: setup downloads Rive's native libraries again when their folder in the package is missing or empty, instead of reporting them as already present. Windows builds failed with `LNK1181` on `rive_native.lib`, Linux builds failed to link, and Android built the app without them. See [#566](https://github.com/rive-app/rive-flutter/issues/566).
+- iOS/macOS: Rive looks up its native functions in its own framework, so a function of the same name in the app or in another library no longer runs in place of Rive's. See [#618](https://github.com/rive-app/rive-flutter/issues/618).
+- Android, Linux, and iOS/macOS with CocoaPods: Rive's native library no longer exports Rive's internals or the C libraries it bundles, such as libwebp, libpng, HarfBuzz and miniaudio, so their names no longer clash with the same names in the app or in another library. See [#618](https://github.com/rive-app/rive-flutter/issues/618).
+- Disposing a `FileLoader` while its file is still loading, for example by leaving a screen before its `RiveWidgetBuilder` shows the artboard, no longer fails with "Null check operator used on a null value", or "Unexpected null value" on web. The loader releases the late file and `FileLoader.file()` throws a `RiveFileLoaderException`, which an unmounted `RiveWidgetBuilder` ignores. A `FileLoader` that fails to load reports the error once instead of also raising an unhandled one. See [#615](https://github.com/rive-app/rive-flutter/issues/615).
+- Web: with `Factory.flutter`, the time to draw each shape no longer grows with the number of shapes alive, which made large scenes slow. See [#678](https://github.com/rive-app/rive-flutter/issues/678).
+- `Factory.flutter`: memory no longer grows while content animates.
+- iOS/macOS: with `Factory.rive`, a mesh whose vertices change every frame no longer draws with a later frame's vertices when the GPU falls behind.
+- Web: on Mali GPUs, `Factory.rive` renders with MSAA instead of WebGL pixel local storage, which loses writes and freezes the device on some Mali drivers.
+- Web: a trackpad swipe into the end of a Rive scroll view bounces back once the swipe's momentum starts. It stretched past the edge until the momentum ended.
+- `File.decode`, `File.asset`, `File.url` and `File.path` throw the init failure's `StateError` with either factory. After a failed `init()`, reading `Factory.flutter` threw `LateInitializationError: Field 'makeFlutterFactory' has not been initialized` on web. On native platforms without the library, `Factory.flutter` threw an `ArgumentError`, and so did `Factory.rive` on Android.
+- Web: `Factory.flutter` can be passed to `File.decode`, `File.asset` and `File.url` before `init()` has completed. It threw the same `LateInitializationError`.
+- iOS/macOS: Rive's frameworks for Swift Package Manager and CocoaPods ship a privacy manifest that declares the required-reason APIs they call, `mach_absolute_time` and `fstat`.
+
 ## 0.15.0-dev.5
 
 - Bumps to `rive_native: 0.2.0-dev.5`. Updates the Rive C++ runtime and renderer for the latest features, bug fixes, and performance improvements.

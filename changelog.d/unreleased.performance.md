@@ -1,1 +1,0 @@
-- Web: looking up properties, state machines and text runs by name, and reading and setting string values and text, are faster.
