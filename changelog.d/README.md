@@ -8,7 +8,7 @@ Only for a change someone using `rive` in their app will notice: a bug fix, a br
 
 No fragment for a feature or change made for the Rive editor, a refactor, tests or CI. C++ runtime changes get none either: the release covers them with one runtime update bullet. When in doubt, ask whether a Flutter developer reading the release notes needs to know.
 
-A fix for an issue reported on [rive-app/rive-flutter](https://github.com/rive-app/rive-flutter/issues), C++ fixes included, gets a fragment here and in the monorepo's `packages/rive_native/changelog.d`, ending with `See [#N](https://github.com/rive-app/rive-flutter/issues/N).` Other `rive_native` changes that users of `rive` see also get a fragment in both packages.
+A fix for an issue reported on [rive-app/rive-flutter](https://github.com/rive-app/rive-flutter/issues) gets a fragment ending with `See [#N](https://github.com/rive-app/rive-flutter/issues/N).` It goes here and in the monorepo's `packages/rive_native/changelog.d` when it changed `rive_native` code, C++ included, and here alone when it changed only the `rive` package. Other `rive_native` changes that users of `rive` see also get a fragment in both packages.
 
 ## Writing one
 
