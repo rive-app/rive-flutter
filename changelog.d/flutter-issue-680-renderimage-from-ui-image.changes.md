@@ -1,0 +1,1 @@
+- `Factory.makeImageFromUiImage` makes a `RenderImage` from a `dart:ui` `Image` the app already holds, for example one from an `ImageProvider`, without encoding it to PNG and decoding it again. `Factory.flutter` draws that image directly and `Factory.rive` copies its pixels. See [#680](https://github.com/rive-app/rive-flutter/issues/680).

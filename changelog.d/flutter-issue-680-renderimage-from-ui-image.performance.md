@@ -1,0 +1,1 @@
+- `Factory.flutter` frees an image's memory as soon as Rive stops using it, instead of when Dart garbage collects it.
