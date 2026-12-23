@@ -35,15 +35,35 @@ API = 'https://api-cloud.browserstack.com/app-automate'
 HUB = 'https://hub-cloud.browserstack.com/wd/hub'
 PACKAGE = 'com.example.rive_example'
 
-# Scenarios, as deep link query strings. Feather-free assets throughout: the
-# Flutter renderer does not draw vector feathering, so a feathered file would
-# make the two renderers do different work.
-SCENARIOS = [
-    ('small_x4', 'asset=little_machine.riv&count=4'),
-    ('small_x8', 'asset=little_machine.riv&count=8'),
-    ('complex_x4', 'asset=vehicles.riv&count=4'),
-    ('flutter_small_x4', 'asset=little_machine.riv&count=4&renderer=flutter'),
-]
+# Scenarios, as deep link query strings, in named sets (--scenarios).
+SCENARIO_SETS = {
+    # Comparing the Rive renderer with Flutter's. Feather-free assets
+    # throughout: the Flutter renderer does not draw vector feathering, so a
+    # feathered file would make the two renderers do different work.
+    'renderers': [
+        ('small_x4', 'asset=little_machine.riv&count=4'),
+        ('small_x8', 'asset=little_machine.riv&count=8'),
+        ('complex_x4', 'asset=vehicles.riv&count=4'),
+        ('flutter_small_x4',
+         'asset=little_machine.riv&count=4&renderer=flutter'),
+    ],
+    # Comparing Rive renderer backends (APKs built with
+    # --dart-define=RIVE_ANDROID_BACKEND=opengl|vulkan). Heavier, since the
+    # Samsung flagships run at 30 Hz and light scenes saturate on both.
+    'backends': [
+        ('small_x8', 'asset=little_machine.riv&count=8'),
+        ('complex_x8', 'asset=vehicles.riv&count=8'),
+        ('feathered_x4', 'asset=rewards.riv&count=4'),
+        ('feathered_x8', 'asset=rewards.riv&count=8'),
+    ],
+    # The feathered sets drawn into one RivePanel texture: one submission
+    # per frame instead of one per widget.
+    'panel': [
+        ('feathered_x4_panel', 'asset=rewards.riv&count=4&shared=1'),
+        ('feathered_x8_panel', 'asset=rewards.riv&count=8&shared=1'),
+    ],
+}
+SCENARIOS = SCENARIO_SETS['renderers']
 
 # Chosen for spread of GPU vendor, GL implementation, refresh rate and tier
 # rather than by model. BrowserStack's oldest Android is 10, and its Samsung
@@ -65,7 +85,12 @@ BENCH_LINE = re.compile(
     r'I/flutter\s*\(\s*(\d+)\): \[rive-bench\] flutter ([\d.]+)fps .*? '
     r'rive ([\d.]+)/s total')
 PRESENT_LINE = re.compile(r'\(\s*(\d+)\): Rive GL present: (.+)$')
-ANGLE_LINE = re.compile(r'Renderer \((ANGLE \(.*?\) on [^)]*)\)')
+# The renderer string varies by ANGLE build: "ANGLE (Samsung Xclipse 920) on Vulkan 1.1.179",
+# "(Samsung Xclipse 940) on Vulkan 1.3.279", "Vulkan 1.4.317 (PowerVR C-Series ...)".
+ANGLE_LINE = re.compile(r'I/ANGLE.*Renderer \((?:ANGLE )?(.*)\)\s*$')
+# Logged once per process when an app asks for Vulkan: says which backend
+# actually runs, so a silent GL fallback cannot pass for a Vulkan result.
+BACKEND_LINE = re.compile(r'\(\s*(\d+)\): Rive render backend: (.+)$')
 
 
 def auth_header():
@@ -170,10 +195,12 @@ def run_session(auth, device, os_version, variant, app_url, build, seconds,
 def summarize(log):
     """One process per scenario, in SCENARIOS order: split the per-second
     lines by pid and average each scenario's last ten seconds."""
-    by_pid, order, present, angle = {}, [], {}, None
+    by_pid, order, present, angle, backend = {}, [], {}, None, {}
     for line in log.splitlines():
         if (m := ANGLE_LINE.search(line)):
-            angle = m.group(1)
+            angle = 'ANGLE ' + m.group(1)
+        if (m := BACKEND_LINE.search(line)):
+            backend[m.group(1)] = m.group(2).strip()
         if (m := PRESENT_LINE.search(line)):
             present[m.group(1)] = m.group(2).strip()
         if (m := BENCH_LINE.search(line)):
@@ -189,12 +216,16 @@ def summarize(log):
         rive = statistics.mean(s[1] for s in samples)
         count = int(re.search(r'count=(\d+)', query).group(1))
         flutter = 'renderer=flutter' in query
+        # One replay of a shared panel texture covers every widget.
+        widgets = 1 if 'shared=1' in query else count
         out['scenarios'][name] = {
             'app_fps': round(app, 1),
             # With the Flutter renderer Rive draws inside the app's frames, so
             # its rate is the app's.
-            'per_widget': round(app if flutter else rive / count, 1),
+            'per_widget': round(app if flutter else rive / widgets, 1),
             'present': present.get(pid),
+            # Each scenario is its own process, so one can fall back alone.
+            'backend': backend.get(pid, 'OpenGL ES'),
         }
     return out
 
@@ -210,7 +241,11 @@ def main():
     parser.add_argument('--seconds', type=int, default=25,
                         help='time on each scenario before moving on')
     parser.add_argument('--out', default=os.path.join('build', 'browserstack'))
+    parser.add_argument('--scenarios', choices=sorted(SCENARIO_SETS),
+                        default='renderers', help='which scenario set to run')
     args = parser.parse_args()
+    global SCENARIOS
+    SCENARIOS = SCENARIO_SETS[args.scenarios]
 
     auth = auth_header()
     os.makedirs(args.out, exist_ok=True)
@@ -222,7 +257,7 @@ def main():
     jobs = []
     for spec in args.devices:
         device, os_version = spec.split(':')
-        outdir = os.path.join(args.out, device.replace(' ', '_'))
+        outdir = os.path.join(args.out, f"{device}_{os_version}".replace(' ', '_'))
         os.makedirs(outdir, exist_ok=True)
         for name, url in apps.items():
             jobs.append((auth, device, os_version, name, url, build,
@@ -232,7 +267,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(args.parallel) as pool:
         futures = {pool.submit(run_session, *job): job for job in jobs}
         for future in concurrent.futures.as_completed(futures):
-            device, name = futures[future][1], futures[future][3]
+            job = futures[future]
+            device, name = f'{job[1]} {job[2]}', job[3]
             try:
                 results.setdefault(device, {})[name] = summarize(future.result())
                 print(f'done {device} {name}', flush=True)
@@ -253,7 +289,7 @@ def main():
             for name in names:
                 cell = by_variant.get(name, {}).get('scenarios', {}).get(scenario)
                 cells.append(f"{cell['per_widget']}/s, app {cell['app_fps']}"
-                             if cell else '-')
+                             f" [{cell['backend']}]" if cell else '-')
             print(f'| {device} | {gl} | {scenario} | ' + ' | '.join(cells) + ' |')
 
 

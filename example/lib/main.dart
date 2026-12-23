@@ -5,13 +5,32 @@ import 'package:rive_example/advanced/advanced.dart';
 import 'package:rive_example/colors.dart';
 import 'package:rive_example/examples/examples.dart';
 import 'package:rive_example/pacing_overlay.dart';
+import 'package:rive_example/render_backend_picker.dart';
 import 'package:rive/rive.dart' as rive;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Scripted benchmark runs open the page straight from a deep link, e.g.
+  // `riveexample://bench?asset=rewards.riv&count=4&stats=1&backend=vulkan`.
+  // Everything else starts on the example list.
+  final launch = Uri.tryParse(
+    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+  );
+  // A benchmark link that names no backend runs on OpenGL ES: nobody is there
+  // to answer the picker.
+  var backend = launch?.queryParameters['backend'] ??
+      const String.fromEnvironment('RIVE_ANDROID_BACKEND');
+  if (backend.isEmpty && launch?.host == 'bench') {
+    backend = 'opengl';
+  }
   // The example opts Android in to the hardware buffer present; it is off by
   // default for apps.
-  switch (await rive.RiveNative.init(androidHardwareBuffers: true)) {
+  final init = await rive.RiveNative.init(
+    androidHardwareBuffers: true,
+    androidBackend: await chooseAndroidBackend(backend),
+  );
+  switch (init) {
     case rive.RiveNativeReady():
       break;
     case rive.RiveRendererUnavailable(:final reason):
@@ -20,13 +39,6 @@ void main() async {
     case rive.RiveNativeInitFailed(:final message):
       throw StateError(message);
   }
-
-  // Scripted benchmark runs open the page straight from a deep link, e.g.
-  // `riveexample://bench?asset=rewards.riv&count=4&stats=1`. Everything else
-  // starts on the example list.
-  final launch = Uri.tryParse(
-    WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-  );
   final benchmark = launch != null && launch.host == 'bench'
       ? ExampleRendererBenchmark(
           config: BenchConfig.fromQuery(launch.queryParameters),
@@ -310,7 +322,13 @@ class _RiveExampleAppState extends State<RiveExampleApp> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Rive Examples')),
+      appBar: AppBar(
+        title: Text(switch (rive.RiveNative.instance.androidRenderBackend) {
+          // Shows what actually runs, so a recording proves the backend.
+          final backend? => 'Rive Examples [${backend.name}]',
+          null => 'Rive Examples',
+        }),
+      ),
       body: Column(
         children: [
           Expanded(
