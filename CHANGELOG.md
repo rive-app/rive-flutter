@@ -1,3 +1,25 @@
+## 0.15.0
+
+- Bumps to `rive_native: 0.2.0`. Updates the Rive C++ runtime and renderer for the latest features, bug fixes, and performance improvements.
+
+### Changes
+
+- Android: adds an experimental Vulkan backend for the Rive renderer. Opt in with `RiveNative.init(androidBackend: RiveAndroidRenderBackend.vulkan)` before using Rive; the first `init` call decides the backend. It needs API 29 or higher, and devices that cannot run it fall back to OpenGL ES, which stays the default. `RiveNative.instance.androidRenderBackend` reports which one runs.
+- `Factory.makeImageFromUiImage` makes a `RenderImage` from a `dart:ui` `Image` the app already holds, for example one from an `ImageProvider`, without encoding it to PNG and decoding it again. `Factory.flutter` draws that image directly and `Factory.rive` copies its pixels. See [#680](https://github.com/rive-app/rive-flutter/issues/680).
+- Plays Opus audio in Rive files.
+- A drag listener or script can lock the pointer on macOS, Windows, Linux and web. Rive hides the cursor, holds it in place and moves the drag by how far the mouse goes. Set `PointerLockPlatform.instance` to lock it on other platforms.
+- With nested scroll views, one view takes a drag and keeps it until the pointer lifts. Across axes, the first view past its threshold wins. On the same axis, the innermost view that can still move wins, and a view already at its end leaves the drag to the one around it.
+- Web: `Factory.rive` uses WebGL pixel local storage only on Apple silicon Macs and renders with MSAA everywhere else.
+
+### Performance
+
+- Every platform but web: `File.decode`, `Factory.rive.decodeImage` and `Font.decode` copy their bytes to native memory in one block instead of one byte at a time.
+- `Factory.flutter` frees an image's memory as soon as Rive stops using it, instead of when Dart garbage collects it.
+
+### Fixes
+
+- `ViewModel.properties` and `ViewModelInstance.properties` list font and blob properties as the new `DataType.font` and `DataType.blob`. They threw a `RangeError`.
+
 ## 0.15.0-dev.6
 
 - Bumps to `rive_native: 0.2.0-dev.6`. Updates the Rive C++ runtime and renderer for the latest features, bug fixes, and performance improvements.
