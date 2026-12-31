@@ -23,8 +23,14 @@ class FileLoader {
 
   /// {@macro FileLoader}
   /// - The [asset] parameter is the asset to load the Rive file from.
-  FileLoader.fromAsset(String asset, {required this.riveFactory})
-      : _asset = asset,
+  /// - The [package] parameter is the name of the package that contains
+  ///   [asset], for Rive files bundled with a dependency. The file is then
+  ///   loaded from `packages/<package>/<asset>`, like `Image.asset`.
+  FileLoader.fromAsset(
+    String asset, {
+    required this.riveFactory,
+    String? package,
+  })  : _asset = package == null ? asset : 'packages/$package/$asset',
         _providedFile = null,
         _url = null;
 

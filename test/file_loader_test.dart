@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:flutter/services.dart';
@@ -100,6 +101,42 @@ void main() {
         await loader.load!.then<void>((_) {}, onError: (_) {});
       });
       await tester.pump();
+    });
+  });
+
+  group('fromAsset package', () {
+    late Uint8List bytes;
+    late List<String> requestedKeys;
+
+    setUpAll(() => bytes =
+        io.File('test/assets/rive_file_controller_test.riv').readAsBytesSync());
+
+    setUp(() {
+      requestedKeys = [];
+      setAssetHandler((message) async {
+        requestedKeys.add(utf8.decode(message!.buffer
+            .asUint8List(message.offsetInBytes, message.lengthInBytes)));
+        return ByteData.sublistView(bytes);
+      });
+    });
+
+    test('loads the asset from the given package', () async {
+      final loader = FileLoader.fromAsset(_assetKey,
+          riveFactory: Factory.flutter, package: 'my_package');
+      final file = await loader.file();
+
+      expect(requestedKeys, ['packages/my_package/$_assetKey']);
+      expect(loader.fileSync, same(file));
+      loader.dispose();
+    });
+
+    test('loads the asset key unchanged without a package', () async {
+      final loader =
+          FileLoader.fromAsset(_assetKey, riveFactory: Factory.flutter);
+      await loader.file();
+
+      expect(requestedKeys, [_assetKey]);
+      loader.dispose();
     });
   });
 
